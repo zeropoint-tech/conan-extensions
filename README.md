@@ -49,6 +49,10 @@ Makes a ZIP with all the executables and runtimes
 
 Makes a ZIP with all the licenses from the graph
 
+#### [Bin Deployer](extensions/deployers/bin_deployer.py)
+
+Copies the executables, runtime files, licenses and docs of a package and its dependencies into the output folder
+
 ### HOOKS
 
 #### [PDBs](extensions/hooks/_hook_copy_pdbs_to_package.py)
