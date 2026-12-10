@@ -23,7 +23,8 @@ def conan_test():
         os.environ.update(old_env)
 
 
-# Recipe template: packages every (path, content, executable) entry of `files`.
+# Recipe template: packages every (path, content, executable) entry of `files`
+# and every (path, target) symlink of `links`.
 _CONANFILE = textwrap.dedent("""
     from conan import ConanFile
     from conan.tools.files import save
@@ -41,13 +42,15 @@ _CONANFILE = textwrap.dedent("""
                 save(self, dst, content)
                 if executable:
                     os.chmod(dst, 0o755)
+            for path, target in {links}:
+                os.symlink(target, os.path.join(self.package_folder, path))
     """)
 
 
-def _create(name, files, requires=""):
+def _create(name, files, links=(), requires=""):
     os.makedirs(name)
     save(os.path.join(name, "conanfile.py"),
-         _CONANFILE.format(name=name, files=files, requires=requires))
+         _CONANFILE.format(name=name, files=files, links=list(links), requires=requires))
     run(f"conan create {name}")
 
 
@@ -68,12 +71,18 @@ def test_deploy_bin():
         ("lib/libhello.so", "lib", False),
         ("lib/libhello.a", "static lib", False),
         ("driver/hello.ko", "module", False),
+        ("lib/liblinked.so.1", "versioned lib", True),
+        ("libexec/realtool", "real tool", True),
         ("config.yaml", "config", False),
+        ("config[prod].yaml", "name with pattern characters", False),
         ("other/skipped.yaml", "outside the searched folders", False),
         ("licenses/LICENSE", "hello license", False),
         ("licenses/third_party/LICENSE-x", "x license", False),
         ("README.md", "hello readme", False),
         ("UserGuide.md", "hello guide", False),
+    ], links=[
+        ("lib/liblinked.so", "liblinked.so.1"),
+        ("bin/linkedtool", "../libexec/realtool"),
     ], requires='requires = "dep/0.1"')
 
     run("conan install --requires hello/0.1 --deployer=bin_deployer -of out")
@@ -91,7 +100,11 @@ def test_deploy_bin():
         "deptool",
         "libhello.so",
         "hello.ko",
+        "liblinked.so",
+        "liblinked.so.1",
+        "linkedtool",
         "config.yaml",
+        "config[prod].yaml",
         "licenses/LICENSE",
         "licenses/third_party/LICENSE-x",
         "licenses/LICENSE-dep",
@@ -99,5 +112,12 @@ def test_deploy_bin():
         "UserGuide.md",
     }
     assert os.access(os.path.join("out", "tool"), os.X_OK)
+    # A link stays a link when the file it points to is deployed next to it.
+    assert os.readlink(os.path.join("out", "liblinked.so")) == "liblinked.so.1"
+    # A link to a file that is not deployed becomes that file.
+    linkedtool = os.path.join("out", "linkedtool")
+    assert not os.path.islink(linkedtool)
+    assert load(linkedtool) == "real tool"
+    assert os.access(linkedtool, os.X_OK)
     # The docs are the ones of the requested package, not of its dependency.
     assert load(os.path.join("out", "README.md")) == "hello readme"

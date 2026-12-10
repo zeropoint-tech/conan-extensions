@@ -67,6 +67,8 @@ except for `licenses/`:
 
 Files with the same name overwrite each other, so a package should give its files unique names.
 
+A symlink is deployed as a symlink when the file it points to is deployed too, as with `libhello.so -> libhello.so.1`. Otherwise the file it points to is deployed under the name of the link.
+
 ```sh
 $ conan install --requires=hello/0.1 --deployer=bin_deployer -of=out
 # ...
