@@ -53,3 +53,40 @@ Archive:  licenses.zip
      1338  11-08-2020 13:51   variant-lite/2.0.0/LICENSE.txt
      1338  03-15-2022 16:16   asio/1.22.1/LICENSE_1_0.txt
 ```
+
+- Bin Deployer
+
+Copies what is needed to run a package into the output folder, without subfolders
+except for `licenses/`:
+
+| From | What | To |
+| --- | --- | --- |
+| every package in the graph | executables and `.so`, `.ko`, `.yaml` files directly in its bindirs, its libdirs, `driver/` and the package root | `<output folder>/` |
+| every package in the graph | the content of `licenses/` | `<output folder>/licenses/` |
+| the requested packages | `README.md` and `UserGuide.md` at the package root | `<output folder>/` |
+
+Files with the same name overwrite each other, so a package should give its files unique names.
+
+A symlink is deployed as a symlink when the file it points to is deployed too, as with `libhello.so -> libhello.so.1`. Otherwise the file it points to is deployed under the name of the link.
+
+```sh
+$ conan install --requires=hello/0.1 --deployer=bin_deployer -of=out
+# ...
+======== Finalizing install (deploy, generators) ========
+Install finished successfully
+$ find out -type f -not -name "*conan*"
+out/hello
+out/libhello.so
+out/hello.yaml
+out/licenses/LICENSE
+out/README.md
+out/UserGuide.md
+```
+
+To get the same deployer in every build, install only the deployers, from a fixed commit of this repository:
+
+```sh
+$ COMMIT=<full commit hash>
+$ conan config install https://github.com/zeropoint-tech/conan-extensions/archive/$COMMIT.zip \
+    -sf=conan-extensions-$COMMIT/extensions/deployers -tf=extensions/deployers
+```
